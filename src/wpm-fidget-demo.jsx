@@ -69,9 +69,11 @@ export default function WpmFidgetToy() {
   const { wpm, pulse, onNoteChange, reset: resetPulse } = useWpmPulse();
 
   const [runIndex, setRunIndex] = useState(1);
+  const [runStarted, setRunStarted] = useState(false);
   const [savedRuns, setSavedRuns] = useState([]); // { runNumber, wpm, checksCompleted }
   const [checks, setChecks] = useState([false, false, false, false]);
   const [checkTimes, setCheckTimes] = useState([null, null, null, null]); // elapsed seconds when each was checked
+  const [checkpointBonusUsed, setCheckpointBonusUsed] = useState([false, false, false, false]); // tracks whether this checkpoint already reset the watchdog
   const [fidgetOn, setFidgetOn] = useState(true); // visual flair toggle — data still captures either way
   const [note, setNote] = useState("");
   const [timeLeft, setTimeLeft] = useState(RUN_SECONDS);
@@ -121,10 +123,12 @@ export default function WpmFidgetToy() {
     setChecks((c) => c.map((v, idx) => (idx === i ? newVal : v)));
     if (newVal) {
       setCheckTimes((t) => t.map((v, idx) => (idx === i ? elapsedRef.current : v)));
-    }
-    // marking a checkpoint complete buys the arm another 45s within the 90s ceiling
-    if (newVal && timerRunning) {
-      setCheckpointTimeLeft(CHECKPOINT_SECONDS);
+      if (!checkpointBonusUsed[i] && timerRunning) {
+        setCheckpointTimeLeft(CHECKPOINT_SECONDS);
+        setCheckpointBonusUsed((b) => b.map((v, idx) => (idx === i ? true : v)));
+      }
+    } else {
+      setCheckTimes((t) => t.map((v, idx) => (idx === i ? null : v)));
     }
   };
 
@@ -132,7 +136,7 @@ export default function WpmFidgetToy() {
   useEffect(() => {
     const handler = (e) => {
       if (!e.altKey || !timerRunning) return;
-      const idx = ["1", "2", "3", "4"].indexOf(e.key);
+      const idx = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
       if (idx === -1) return;
       e.preventDefault();
       toggleCheck(idx);
@@ -151,6 +155,8 @@ export default function WpmFidgetToy() {
   const resetRunFields = () => {
     setChecks([false, false, false, false]);
     setCheckTimes([null, null, null, null]);
+    setCheckpointBonusUsed([false, false, false, false]);
+    setRunStarted(false);
     setNote("");
     setTimeLeft(RUN_SECONDS);
     setCheckpointTimeLeft(CHECKPOINT_SECONDS);
@@ -242,16 +248,18 @@ export default function WpmFidgetToy() {
           {formatTime(timeLeft)}
         </span>
         <div className="flex gap-2">
-          {!timerRunning ? (
+          {!timerRunning && !runStarted ? (
             <button
-              onClick={() => setTimerRunning(true)}
-              disabled={timeLeft === 0}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
+              onClick={() => {
+                setTimerRunning(true);
+                setRunStarted(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold"
               style={{ background: "#3FE8D0", color: "#1A1025", fontFamily: "system-ui" }}
             >
               <Play size={13} strokeWidth={3} /> Start
             </button>
-          ) : (
+          ) : timerRunning ? (
             <button
               onClick={() => setTimerRunning(false)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold"
@@ -259,7 +267,7 @@ export default function WpmFidgetToy() {
             >
               <Square size={13} strokeWidth={3} /> Stop
             </button>
-          )}
+          ) : null}
         </div>
       </div>
       <div className="w-full max-w-xl h-1 rounded-full mb-4 overflow-hidden" style={{ background: "#241733" }}>
