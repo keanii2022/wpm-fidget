@@ -9,9 +9,9 @@ const TIERS = [
 ];
 
 const TOTAL_RUNS = 30;
-const RUN_SECONDS = 90; // fixed ceiling — never resets
-const CHECKPOINT_SECONDS = 45; // watchdog — resets each time a checkbox is checked
-const CHECK_LABELS = ["Step 1", "Step 2", "Step 3", "Step 4"]; // placeholder — swap for real task steps
+const RUN_SECONDS = 90;
+const CHECKPOINT_SECONDS = 45;
+const CHECK_LABELS = ["Step 1", "Step 2", "Step 3", "Step 4"];
 
 const BG = "#1A1A1A";
 const PANEL = "#242424";
@@ -49,7 +49,7 @@ function useWpmPulse() {
     setWpm(currentWpm);
 
     setPulse(true);
-    setTimeout(() => setPulse(false), 120);
+    setTimeout(() => setPulse(false), 160);
   }, []);
 
   useEffect(() => {
@@ -70,6 +70,8 @@ function useWpmPulse() {
   return { wpm, pulse, onNoteChange, reset };
 }
 
+const BTN_FX = "transition-all duration-150 hover:brightness-110 hover:-translate-y-0.5 active:scale-95 active:translate-y-0";
+
 export default function WpmFidgetToy() {
   const { wpm, pulse, onNoteChange, reset: resetPulse } = useWpmPulse();
 
@@ -78,6 +80,7 @@ export default function WpmFidgetToy() {
   const [checks, setChecks] = useState([false, false, false, false]);
   const [checkTimes, setCheckTimes] = useState([null, null, null, null]);
   const [checkpointBonusUsed, setCheckpointBonusUsed] = useState([false, false, false, false]);
+  const [poofing, setPoofing] = useState([false, false, false, false]);
   const [runStarted, setRunStarted] = useState(false);
   const [fidgetOn, setFidgetOn] = useState(true);
   const [note, setNote] = useState("");
@@ -87,6 +90,7 @@ export default function WpmFidgetToy() {
   const [toast, setToast] = useState("");
   const elapsedRef = useRef(0);
   const toastTimeout = useRef(null);
+  const poofTimeouts = useRef([null, null, null, null]);
 
   const tier = getTier(wpm);
   const Icon = tier.icon;
@@ -131,6 +135,11 @@ export default function WpmFidgetToy() {
       }
     } else {
       setCheckTimes((t) => t.map((v, idx) => (idx === i ? null : v)));
+      setPoofing((p) => p.map((v, idx) => (idx === i ? true : v)));
+      clearTimeout(poofTimeouts.current[i]);
+      poofTimeouts.current[i] = setTimeout(() => {
+        setPoofing((p) => p.map((v, idx) => (idx === i ? false : v)));
+      }, 450);
     }
   };
 
@@ -157,6 +166,7 @@ export default function WpmFidgetToy() {
     setChecks([false, false, false, false]);
     setCheckTimes([null, null, null, null]);
     setCheckpointBonusUsed([false, false, false, false]);
+    setPoofing([false, false, false, false]);
     setRunStarted(false);
     setNote("");
     setTimeLeft(RUN_SECONDS);
@@ -190,37 +200,32 @@ export default function WpmFidgetToy() {
   return (
     <div className="w-full h-full min-h-[560px] flex flex-col items-center justify-center p-6 rounded-lg" style={{ background: BG }}>
       <style>{`
-        .pulse-border { transition: border-color 120ms ease, box-shadow 120ms ease; }
+        .pulse-border { transition: box-shadow 140ms ease, padding 140ms ease; }
         .notes-area::placeholder { color: ${TEXT}55; }
         @keyframes toastFade { 0% { opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
         .toast-fade { animation: toastFade 2.2s ease-in-out forwards; }
+        @keyframes poofOut {
+          0% { transform: translate(0,0) scale(1); opacity: 1; }
+          100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+        .poof-dot { position: absolute; width: 6px; height: 6px; border-radius: 9999px; animation: poofOut 450ms ease-out forwards; }
       `}</style>
 
       <div className="w-full max-w-xl flex items-center justify-between mb-2">
         <span className="text-xs uppercase tracking-[0.2em] font-semibold" style={{ color: LABEL, fontFamily: "system-ui" }}>
           run {runIndex} of {TOTAL_RUNS}
         </span>
-        <div className="flex items-center gap-3">
-          {fidgetOn && (
-            <div className="flex items-center gap-2">
-              <Icon size={14} color={tier.color} strokeWidth={2.5} />
-              <span className="text-xs font-bold" style={{ color: tier.color, fontFamily: "system-ui" }}>
-                {wpm} wpm · {tier.label}
-              </span>
-            </div>
-          )}
-          <button
-            onClick={() => setFidgetOn((v) => !v)}
-            className="flex items-center rounded-full transition-colors duration-150"
-            style={{ width: 34, height: 18, background: fidgetOn ? GREEN : PANEL, border: "1px solid #FFFFFF22", padding: 2 }}
-            title={fidgetOn ? "Fidget effects on" : "Fidget effects off (analog)"}
-          >
-            <span
-              className="rounded-full transition-transform duration-150"
-              style={{ width: 12, height: 12, background: fidgetOn ? "#141414" : "#FFFFFF55", transform: fidgetOn ? "translateX(16px)" : "translateX(0px)" }}
-            />
-          </button>
-        </div>
+        <button
+          onClick={() => setFidgetOn((v) => !v)}
+          className={`flex items-center rounded-full ${BTN_FX}`}
+          style={{ width: 34, height: 18, background: fidgetOn ? GREEN : PANEL, border: "1px solid #FFFFFF22", padding: 2 }}
+          title={fidgetOn ? "Fidget effects on" : "Fidget effects off (analog)"}
+        >
+          <span
+            className="rounded-full transition-transform duration-150"
+            style={{ width: 12, height: 12, background: fidgetOn ? "#141414" : "#FFFFFF55", transform: fidgetOn ? "translateX(16px)" : "translateX(0px)" }}
+          />
+        </button>
       </div>
       <div className="w-full max-w-xl h-1 rounded-sm mb-4 overflow-hidden" style={{ background: PANEL }}>
         <div className="h-full rounded-sm transition-all duration-300" style={{ width: `${progressPct}%`, background: GREEN }} />
@@ -234,7 +239,7 @@ export default function WpmFidgetToy() {
           {!timerRunning && !runStarted ? (
             <button
               onClick={() => { setTimerRunning(true); setRunStarted(true); }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold ${BTN_FX}`}
               style={{ background: GREEN, color: "#141414", fontFamily: "system-ui" }}
             >
               <Play size={13} strokeWidth={3} /> Start
@@ -242,7 +247,7 @@ export default function WpmFidgetToy() {
           ) : timerRunning ? (
             <button
               onClick={() => setTimerRunning(false)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold ${BTN_FX}`}
               style={{ background: LABEL, color: "#141414", fontFamily: "system-ui" }}
             >
               <Square size={13} strokeWidth={3} /> Stop
@@ -266,41 +271,59 @@ export default function WpmFidgetToy() {
 
       <div className="w-full max-w-xl grid grid-cols-2 gap-2 mb-1.5">
         {CHECK_LABELS.map((label, i) => (
-          <button
-            key={label}
-            onClick={() => toggleCheck(i)}
-            className="flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors duration-150"
-            style={{
-              background: checks[i] ? `${GREEN}22` : PANEL,
-              color: checks[i] ? GREEN : `${TEXT}99`,
-              border: `1px solid ${checks[i] ? GREEN : "#FFFFFF1A"}`,
-              fontFamily: "system-ui",
-            }}
-          >
-            <span
-              className="flex items-center justify-center rounded-sm"
-              style={{ width: 16, height: 16, background: checks[i] ? GREEN : "transparent", border: checks[i] ? "none" : "1px solid #FFFFFF44" }}
+          <div key={label} className="relative">
+            <button
+              onClick={() => toggleCheck(i)}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold ${BTN_FX}`}
+              style={{
+                background: checks[i] ? `${GREEN}22` : PANEL,
+                color: checks[i] ? GREEN : `${TEXT}99`,
+                border: `1px solid ${checks[i] ? GREEN : "#FFFFFF1A"}`,
+                fontFamily: "system-ui",
+              }}
             >
-              {checks[i] && <Check size={12} color="#141414" strokeWidth={3} />}
-            </span>
-            {label}
-            {checks[i] && checkTimes[i] !== null && (
-              <span className="ml-auto text-[10px] tabular-nums" style={{ color: `${GREEN}AA` }}>
-                {formatTime(checkTimes[i])}
+              <span
+                className="flex items-center justify-center rounded-sm"
+                style={{ width: 16, height: 16, background: checks[i] ? GREEN : "transparent", border: checks[i] ? "none" : "1px solid #FFFFFF44" }}
+              >
+                {checks[i] && <Check size={12} color="#141414" strokeWidth={3} />}
               </span>
+              {label}
+              {checks[i] && checkTimes[i] !== null && (
+                <span className="ml-auto text-[10px] tabular-nums" style={{ color: `${GREEN}AA` }}>
+                  {formatTime(checkTimes[i])}
+                </span>
+              )}
+            </button>
+            {poofing[i] && (
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                {[[-14, -14], [14, -14], [-14, 14], [14, 14]].map(([tx, ty], d) => (
+                  <span key={d} className="poof-dot" style={{ "--tx": `${tx}px`, "--ty": `${ty}px`, background: `${TEXT}AA` }} />
+                ))}
+              </div>
             )}
-          </button>
+          </div>
         ))}
       </div>
       <p className="w-full max-w-xl text-[10px] mb-3" style={{ color: `${TEXT}44`, fontFamily: "system-ui" }}>
         Alt+1–4 toggles checkpoints without leaving the keyboard
       </p>
 
+      {fidgetOn && (
+        <div className="w-full max-w-xl flex items-center gap-2 mb-1.5">
+          <Icon size={14} color={tier.color} strokeWidth={2.5} />
+          <span className="text-xs font-bold" style={{ color: tier.color, fontFamily: "system-ui" }}>
+            {wpm} wpm · {tier.label}
+          </span>
+        </div>
+      )}
+
       <div
-        className="pulse-border w-full max-w-xl rounded-md p-[2px]"
+        className="pulse-border w-full max-w-xl rounded-md"
         style={{
+          padding: fidgetOn && pulse ? 4 : 2,
           background: fidgetOn ? tier.color : "#FFFFFF22",
-          boxShadow: fidgetOn && pulse ? `0 0 10px ${tier.color}77` : "none",
+          boxShadow: fidgetOn && pulse ? `0 0 26px ${tier.color}CC, 0 0 8px ${tier.color}` : fidgetOn ? `0 0 6px ${tier.color}44` : "none",
         }}
       >
         <textarea
@@ -315,14 +338,14 @@ export default function WpmFidgetToy() {
       <div className="w-full max-w-xl flex gap-2 mt-3">
         <button
           onClick={handleDiscardRun}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md text-xs font-bold"
+          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md text-xs font-bold ${BTN_FX}`}
           style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A", fontFamily: "system-ui" }}
         >
           <RotateCcw size={13} strokeWidth={2.5} /> Discard
         </button>
         <button
           onClick={handleSaveRun}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md text-xs font-bold"
+          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md text-xs font-bold ${BTN_FX}`}
           style={{ background: GREEN, color: "#141414", fontFamily: "system-ui" }}
         >
           <Save size={13} strokeWidth={3} /> Save Run
