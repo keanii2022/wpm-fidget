@@ -6,45 +6,54 @@ const TEXT = "#E5E5E5";
 const GREEN = "#39D98A";
 
 const CUPS = [
-  { key: "orange", color: "#FF9F45", x: 60 },
+  { key: "orange", color: "#FF9F45", x: 50 },
   { key: "black", color: "#1A1A1A", border: "#666", x: 200 },
-  { key: "red", color: "#FF5C5C", x: 340 },
+  { key: "red", color: "#FF5C5C", x: 350 },
 ];
 
-const BTN_FX = "transition-all duration-150 hover:brightness-110 hover:-translate-y-0.5 active:scale-95 active:translate-y-0";
+const HATS = [null, "🎩", "👑", "🧢", "🎓"];
+const LEG_STYLES = ["stubby", "wheels", "long", "spring", "float"];
 
-function Cup({ cup, state, style }) {
+const BTN_FX = "transition-all duration-150 hover:brightness-110 active:scale-95";
+
+function Cup({ pos, color, border, held, faded, onClick }) {
   return (
     <div
-      onClick={style.onClick}
+      onClick={onClick}
       className="absolute cursor-pointer transition-all duration-300"
       style={{
-        left: style.left,
-        top: style.top,
-        width: 36,
-        height: 44,
-        borderRadius: "6px 6px 10px 10px",
-        background: cup.color,
-        border: cup.border ? `2px solid ${cup.border}` : "2px solid transparent",
-        boxShadow: state === "held" ? `0 0 14px ${cup.color}AA` : "none",
-        transform: state === "held" ? "scale(1.08)" : "scale(1)",
-        zIndex: state === "held" ? 20 : 5,
+        left: pos.left,
+        top: pos.top,
+        width: 44,
+        height: 54,
+        borderRadius: "8px 8px 12px 12px",
+        background: color,
+        border: border ? `2px solid ${border}` : "2px solid transparent",
+        boxShadow: held ? `0 0 16px ${color}AA` : "none",
+        transform: held ? "scale(1.1)" : faded ? "scale(0.2)" : "scale(1)",
+        opacity: faded ? 0 : 1,
+        zIndex: held ? 20 : 5,
       }}
-      title={cup.key}
     />
   );
 }
 
+function Legs({ style }) {
+  if (style === "wheels") return <><circle cx="85" cy="182" r="10" fill="#141414" stroke="#666" strokeWidth="2" /><circle cx="135" cy="182" r="10" fill="#141414" stroke="#666" strokeWidth="2" /></>;
+  if (style === "long") return <><rect x="82" y="168" width="7" height="34" rx="3" fill={PANEL} stroke="#FFFFFF33" /><rect x="131" y="168" width="7" height="34" rx="3" fill={PANEL} stroke="#FFFFFF33" /></>;
+  if (style === "spring") return <><path d="M85 168 q-8 6 0 12 t0 12 t0 12" stroke="#FF9F45" strokeWidth="3" fill="none" /><path d="M135 168 q-8 6 0 12 t0 12 t0 12" stroke="#FF9F45" strokeWidth="3" fill="none" /></>;
+  if (style === "float") return <ellipse cx="110" cy="195" rx="30" ry="5" fill="#000" opacity="0.2" />;
+  return <><rect x="85" y="168" width="10" height="12" rx="3" fill={PANEL} stroke="#FFFFFF33" /><rect x="125" y="168" width="10" height="12" rx="3" fill={PANEL} stroke="#FFFFFF33" /></>;
+}
+
 function RobotFace({ steps }) {
   const droop = steps <= 1;
-  const glee = steps === 4;
+  const glee = steps >= 3;
   const eyeY = droop ? 58 : 50;
-
   const mouth =
     steps === 0 ? "M 90 130 Q 110 108 130 130" :
     steps === 1 ? "M 90 125 Q 110 114 130 125" :
     steps === 2 ? "M 90 120 L 130 120" :
-    steps === 3 ? "M 90 115 Q 110 126 130 115" :
     "M 86 110 Q 110 138 134 110";
 
   return (
@@ -60,29 +69,18 @@ function RobotFace({ steps }) {
           <circle cx="126" cy={eyeY} r="5" fill={TEXT} />
         </>
       )}
-
       <path d={mouth} stroke={TEXT} strokeWidth="3" fill="none" strokeLinecap="round" />
-
       {steps === 0 && (
         <>
           <ellipse className="tear-drop" cx="94" cy="68" rx="3" ry="5" fill="#5EC8FF" />
           <ellipse className="tear-drop" cx="126" cy="68" rx="3" ry="5" fill="#5EC8FF" style={{ animationDelay: "0.4s" }} />
         </>
       )}
-      {steps === 1 && (
-        <ellipse className="tear-drop" cx="126" cy="66" rx="3" ry="5" fill="#5EC8FF" />
-      )}
-
+      {steps === 1 && <ellipse className="tear-drop" cx="126" cy="66" rx="3" ry="5" fill="#5EC8FF" />}
       {glee && (
         <>
-          <text x="62" y="40" fontSize="14" className="heart-float">💚</text>
-          <text x="150" y="35" fontSize="12" className="heart-float" style={{ animationDelay: "0.3s" }}>💚</text>
-          <text x="100" y="18" fontSize="16" className="heart-float" style={{ animationDelay: "0.6s" }}>💚</text>
-        </>
-      )}
-
-      {glee && (
-        <>
+          <text x="60" y="38" fontSize="14" className="heart-float">💚</text>
+          <text x="150" y="34" fontSize="12" className="heart-float" style={{ animationDelay: "0.3s" }}>💚</text>
           <circle cx="82" cy="66" r="6" fill="#FF9F45" opacity="0.35" />
           <circle cx="138" cy="66" r="6" fill="#FF9F45" opacity="0.35" />
         </>
@@ -94,32 +92,53 @@ function RobotFace({ steps }) {
 export default function RobotCupGame() {
   const [held, setHeld] = useState(null);
   const [pile, setPile] = useState([]);
-  const [consumed, setConsumed] = useState(false);
   const [firstGrabDone, setFirstGrabDone] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
   const [bellyFlash, setBellyFlash] = useState(false);
+  const [hatIdx, setHatIdx] = useState(0);
+  const [legIdx, setLegIdx] = useState(0);
 
   const merges = pile.length > 0 ? pile.length - 1 : 0;
-  const stepsCompleted =
-    (firstGrabDone ? 1 : 0) + Math.min(merges, 2) + (consumed ? 1 : 0);
+  const fullyStacked = pile.length === 3;
+  const stepsCompleted = (firstGrabDone ? 1 : 0) + Math.min(merges, 2) + (fullyStacked ? 1 : 0);
 
-  const cupLocation = (key) => {
-    if (held === key) return { left: 158, top: 30 };
+  const sweepAndReset = () => {
+    if (sweeping) return;
+    setSweeping(true);
+    setBellyFlash(true);
+    setTimeout(() => setBellyFlash(false), 500);
+    setTimeout(() => {
+      setHeld(null);
+      setPile([]);
+      setFirstGrabDone(false);
+      setSweeping(false);
+      setHatIdx(Math.floor(Math.random() * HATS.length));
+      setLegIdx(Math.floor(Math.random() * LEG_STYLES.length));
+    }, 420);
+  };
+
+  useEffect(() => {
+    if (fullyStacked && held === null && !sweeping) {
+      const t = setTimeout(() => sweepAndReset(), 700);
+      return () => clearTimeout(t);
+    }
+  }, [fullyStacked, held, sweeping]);
+
+  const cupPos = (key) => {
+    if (sweeping) return { left: 160, top: 130 };
+    if (held === key) return { left: 160, top: 28 };
     const pileIdx = pile.indexOf(key);
     if (pileIdx !== -1) {
       const baseX = CUPS.find((c) => c.key === pile[0]).x;
-      return { left: baseX, top: 200 - pileIdx * 34 };
+      return { left: baseX, top: 205 - pileIdx * 36 };
     }
-    if (consumed) return { left: 158, top: 90, opacity: 0 };
     const cup = CUPS.find((c) => c.key === key);
-    return { left: cup.x, top: 220 };
+    return { left: cup.x, top: 225 };
   };
 
   const handleCupClick = (key) => {
-    if (consumed) return;
-    if (held === key) {
-      setHeld(null);
-      return;
-    }
+    if (sweeping) return;
+    if (held === key) { setHeld(null); return; }
     if (held === null) {
       if (pile.includes(key)) return;
       setHeld(key);
@@ -137,32 +156,17 @@ export default function RobotCupGame() {
     setHeld(null);
   };
 
-  const handleBellyClick = () => {
-    if (pile.length !== 3 || held !== null || consumed) return;
-    setBellyFlash(true);
-    setTimeout(() => setBellyFlash(false), 400);
-    setTimeout(() => setConsumed(true), 200);
-  };
-
-  const resetGame = () => {
-    setHeld(null);
-    setPile([]);
-    setConsumed(false);
-    setFirstGrabDone(false);
-    setBellyFlash(false);
-  };
-
   useEffect(() => {
     const handler = (e) => {
       if (!e.altKey) return;
       if (e.code === "Digit1") { e.preventDefault(); handleCupClick("orange"); }
       else if (e.code === "Digit2") { e.preventDefault(); handleCupClick("black"); }
       else if (e.code === "Digit3") { e.preventDefault(); handleCupClick("red"); }
-      else if (e.code === "Digit0") { e.preventDefault(); handleBellyClick(); }
+      else if (e.code === "Digit0") { e.preventDefault(); sweepAndReset(); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [held, pile, consumed]);
+  }, [held, pile, sweeping]);
 
   return (
     <div className="w-full max-w-xl flex flex-col items-center p-6 rounded-lg" style={{ background: BG }}>
@@ -173,45 +177,44 @@ export default function RobotCupGame() {
         .heart-float { animation: heartFloat 1.6s ease-in-out infinite; }
       `}</style>
 
-      <div className="w-full flex items-center justify-between mb-1">
+      <div className="w-full flex items-center justify-between mb-1 gap-2">
         <span className="text-[10px]" style={{ color: `${TEXT}55`, fontFamily: "system-ui" }}>
-          {stepsCompleted}/4 · Alt+1–3 cups, Alt+0 belly
+          {stepsCompleted}/4 · tap cups, tap robot to collect
         </span>
-        <button
-          onClick={resetGame}
-          className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`}
-          style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A", fontFamily: "system-ui" }}
-        >
-          Reset
-        </button>
+        <div className="flex gap-1.5">
+          <button onClick={() => setHatIdx((i) => (i + 1) % HATS.length)} className={`px-2 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Hat</button>
+          <button onClick={() => setLegIdx((i) => (i + 1) % LEG_STYLES.length)} className={`px-2 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Legs</button>
+          <button onClick={sweepAndReset} className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Reset</button>
+        </div>
       </div>
 
-      <div className="relative" style={{ width: 400, height: 260 }}>
-        <svg width="220" height="180" viewBox="0 0 220 180" style={{ position: "absolute", left: 90, top: 20 }}>
+      <div className="relative" style={{ width: 420, height: 270 }}>
+        <svg width="220" height="200" viewBox="0 0 220 200" style={{ position: "absolute", left: 100, top: 20 }}>
+          {HATS[hatIdx] && <text x="110" y="14" fontSize="26" textAnchor="middle">{HATS[hatIdx]}</text>}
           <rect x="60" y="90" width="100" height="80" rx="14" fill={PANEL} stroke="#FFFFFF22" strokeWidth="2" />
           <rect
-            x="85" y="115" width="50" height="38" rx="8"
+            x="80" y="115" width="60" height="42" rx="10"
             fill={bellyFlash ? GREEN : "#141414"}
             stroke={GREEN} strokeWidth="2"
-            onClick={handleBellyClick}
-            style={{ cursor: pile.length === 3 && !held && !consumed ? "pointer" : "default" }}
+            onClick={sweepAndReset}
+            style={{ cursor: "pointer" }}
           />
+          <Legs style={LEG_STYLES[legIdx]} />
           <circle cx="110" cy="55" r="42" fill={PANEL} stroke="#FFFFFF22" strokeWidth="2" />
           <RobotFace steps={stepsCompleted} />
         </svg>
 
-        {CUPS.map((cup) => {
-          const loc = cupLocation(cup.key);
-          const state = held === cup.key ? "held" : pile.includes(cup.key) ? pile.indexOf(cup.key) : "table";
-          return (
-            <Cup
-              key={cup.key}
-              cup={cup}
-              state={state}
-              style={{ left: loc.left, top: loc.top, onClick: () => handleCupClick(cup.key) }}
-            />
-          );
-        })}
+        {CUPS.map((cup) => (
+          <Cup
+            key={cup.key}
+            pos={cupPos(cup.key)}
+            color={cup.color}
+            border={cup.border}
+            held={held === cup.key}
+            faded={sweeping}
+            onClick={() => handleCupClick(cup.key)}
+          />
+        ))}
       </div>
     </div>
   );
