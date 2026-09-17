@@ -1,16 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Zap, Flame, Wind, Coffee, Play, Square, Save, RotateCcw, Check } from "lucide-react";
+import {
+  TOTAL_RUNS,
+  RUN_SECONDS,
+  CHECKPOINT_SECONDS,
+  getTierDef,
+  computeLiveWpm,
+  computeRunWpm as computeRunWpmFromConfig,
+  shouldRefreshCheckpointWindow,
+} from "./config/wpmConfig";
 
-const TIERS = [
-  { max: 20, label: "warming up", color: "#4ADE80", icon: Coffee },
-  { max: 45, label: "cruising", color: "#39D98A", icon: Wind },
-  { max: 75, label: "on fire", color: "#FF9F45", icon: Flame },
-  { max: Infinity, label: "blazing", color: "#FF5C5C", icon: Zap },
-];
-
-const TOTAL_RUNS = 30;
-const RUN_SECONDS = 90;
-const CHECKPOINT_SECONDS = 45;
+const TIER_ICONS = { warmup: Coffee, cruise: Wind, fire: Flame, blaze: Zap };
 const CHECK_LABELS = ["Step 1", "Step 2", "Step 3", "Step 4"];
 
 const BG = "#1A1A1A";
@@ -20,7 +20,8 @@ const LABEL = "#FF9F45";
 const GREEN = "#39D98A";
 
 function getTier(wpm) {
-  return TIERS.find((t) => wpm <= t.max) || TIERS[TIERS.length - 1];
+  const def = getTierDef(wpm);
+  return { ...def, icon: TIER_ICONS[def.id] };
 }
 
 function formatTime(sec) {
@@ -42,10 +43,8 @@ function useWpmPulse() {
     if (!grew) return;
 
     charTimes.current.push(now);
-    charTimes.current = charTimes.current.filter((t) => now - t <= 4000);
-
-    const words = charTimes.current.length / 5;
-    const currentWpm = Math.round(words / (4 / 60));
+    const { wpm: currentWpm, recent } = computeLiveWpm(charTimes.current, now);
+    charTimes.current = recent;
     setWpm(currentWpm);
 
     setPulse(true);
@@ -55,7 +54,8 @@ function useWpmPulse() {
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now();
-      charTimes.current = charTimes.current.filter((t) => now - t <= 4000);
+      const { recent } = computeLiveWpm(charTimes.current, now);
+      charTimes.current = recent;
       if (charTimes.current.length === 0) setWpm(0);
     }, 200);
     return () => clearInterval(interval);
@@ -129,7 +129,7 @@ export default function WpmFidgetToy() {
     setChecks((c) => c.map((v, idx) => (idx === i ? newVal : v)));
     if (newVal) {
       setCheckTimes((t) => t.map((v, idx) => (idx === i ? elapsedRef.current : v)));
-      if (!checkpointBonusUsed[i] && timerRunning) {
+      if (shouldRefreshCheckpointWindow(checkpointBonusUsed[i], timerRunning)) {
         setCheckpointTimeLeft(CHECKPOINT_SECONDS);
         setCheckpointBonusUsed((b) => b.map((v, idx) => (idx === i ? true : v)));
       }
@@ -155,12 +155,7 @@ export default function WpmFidgetToy() {
     return () => window.removeEventListener("keydown", handler);
   }, [checks, timerRunning]);
 
-  const computeRunWpm = () => {
-    const elapsedSec = elapsedRef.current;
-    if (elapsedSec <= 0) return 0;
-    const words = note.trim().length / 5;
-    return Math.round(words / (elapsedSec / 60));
-  };
+  const computeRunWpm = () => computeRunWpmFromConfig(note.trim().length, elapsedRef.current);
 
   const resetRunFields = () => {
     setChecks([false, false, false, false]);

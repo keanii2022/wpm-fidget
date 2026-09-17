@@ -1,4 +1,10 @@
 import React, { useState, useEffect } from "react";
+import {
+  SWEEP_TRIGGER_DELAY_MS,
+  BELLY_FLASH_MS,
+  SWEEP_RESET_DELAY_MS,
+  computeSteps,
+} from "./config/robotConfig";
 
 const BG = "#1A1A1A";
 const PANEL = "#242424";
@@ -98,15 +104,14 @@ export default function RobotCupGame() {
   const [hatIdx, setHatIdx] = useState(0);
   const [legIdx, setLegIdx] = useState(0);
 
-  const merges = pile.length > 0 ? pile.length - 1 : 0;
   const fullyStacked = pile.length === 3;
-  const stepsCompleted = (firstGrabDone ? 1 : 0) + Math.min(merges, 2) + (fullyStacked ? 1 : 0);
+  const stepsCompleted = computeSteps({ pileLength: pile.length, firstGrabDone, fullyStacked });
 
   const sweepAndReset = () => {
     if (sweeping) return;
     setSweeping(true);
     setBellyFlash(true);
-    setTimeout(() => setBellyFlash(false), 500);
+    setTimeout(() => setBellyFlash(false), BELLY_FLASH_MS);
     setTimeout(() => {
       setHeld(null);
       setPile([]);
@@ -114,12 +119,12 @@ export default function RobotCupGame() {
       setSweeping(false);
       setHatIdx(Math.floor(Math.random() * HATS.length));
       setLegIdx(Math.floor(Math.random() * LEG_STYLES.length));
-    }, 420);
+    }, SWEEP_RESET_DELAY_MS);
   };
 
   useEffect(() => {
     if (fullyStacked && held === null && !sweeping) {
-      const t = setTimeout(() => sweepAndReset(), 700);
+      const t = setTimeout(() => sweepAndReset(), SWEEP_TRIGGER_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [fullyStacked, held, sweeping]);

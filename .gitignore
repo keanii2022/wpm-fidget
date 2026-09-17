@@ -17,6 +17,10 @@ dist-ssr
 .env.*
 !.env.example
 
+# Local calibration config (see src/config/*.example.js)
+src/config/wpmConfig.js
+src/config/robotConfig.js
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -11,10 +11,11 @@ license file for terms.
 
 ## What's here
 
-**WPM Fidget Toy** — a timed writing session (90s runs, 30 runs total) with
-four toggleable checkpoints, a 45-second checkpoint watchdog, and a notes
-field whose border glows and pulses based on your live typing speed. Save or
-discard each run; saved runs track a running WPM average.
+**WPM Fidget Toy** — a series of timed writing sessions with four toggleable
+checkpoints, a checkpoint watchdog timer, and a notes field whose border
+glows and pulses based on your live typing speed. Save or discard each run;
+saved runs track a running WPM average. Session length, checkpoint timing,
+and speed-tier thresholds are pulled from a local config file (see below).
 
 **Robot Cup Game** — stack three cups by clicking; a robot's face and mood
 (droopy to gleeful, with tears or floating hearts) react to your progress.
@@ -32,12 +33,15 @@ and leg variants that re-roll each time.
 ## Running locally
 
 ```bash
+cp src/config/wpmConfig.example.js src/config/wpmConfig.js
+cp src/config/robotConfig.example.js src/config/robotConfig.js
 npm install
 npm run dev
 ```
 
 Then open the printed local URL. `npm run build` produces a production
-build; `npm run lint` runs oxlint.
+build; `npm run lint` runs oxlint. The two config files above aren't tracked
+in git — copy the `.example.js` versions and tune the values as you like.
 
 ## Roadmap / known limitations
 
