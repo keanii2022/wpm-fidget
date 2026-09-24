@@ -1,1 +1,14 @@
 @import "tailwindcss";
+
+/* Touchscreen kiosk: no double-tap zoom or tap delay, no rubber-band scroll, no text selection on rapid taps */
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
+}

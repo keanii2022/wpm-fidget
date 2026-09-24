@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useEffectEvent, useRef } from "react";
 import {
   SWEEP_TRIGGER_DELAY_MS,
   BELLY_FLASH_MS,
@@ -11,20 +11,27 @@ const PANEL = "#242424";
 const TEXT = "#E5E5E5";
 const GREEN = "#39D98A";
 
+// Alt+7/8/9 rather than 1/2/3 so they don't collide with the WPM tool's Alt+1–4 checkpoint keys
 const CUPS = [
-  { key: "orange", color: "#FF9F45", x: 50 },
-  { key: "black", color: "#1A1A1A", border: "#666", x: 200 },
-  { key: "red", color: "#FF5C5C", x: 350 },
+  { key: "orange", color: "#FF9F45", x: 50, code: "Digit7" },
+  { key: "black", color: "#1A1A1A", border: "#666", x: 200, code: "Digit8" },
+  { key: "red", color: "#FF5C5C", x: 350, code: "Digit9" },
 ];
+
+// Where the raised right hand holds a cup, and where swept cups get collected (belly center)
+const HAND_POS = { left: 262, top: 66 };
+const BELLY_POS = { left: 188, top: 129 };
 
 const HATS = [null, "🎩", "👑", "🧢", "🎓"];
 const LEG_STYLES = ["stubby", "wheels", "long", "spring", "float"];
 
 const BTN_FX = "transition-all duration-150 hover:brightness-110 active:scale-95";
 
-function Cup({ pos, color, border, held, faded, onClick }) {
+function Cup({ name, pos, color, border, held, faded, onClick }) {
   return (
-    <div
+    <button
+      type="button"
+      aria-label={`${name} cup${held ? " (held)" : ""}`}
       onClick={onClick}
       className="absolute cursor-pointer transition-all duration-300"
       style={{
@@ -41,6 +48,23 @@ function Cup({ pos, color, border, held, faded, onClick }) {
         zIndex: held ? 20 : 5,
       }}
     />
+  );
+}
+
+function Arms({ holding }) {
+  const arm = (x1, x2) => (
+    <>
+      <line x1={x1} y1="108" x2={x2} y2="136" stroke="#FFFFFF22" strokeWidth="10" strokeLinecap="round" />
+      <line x1={x1} y1="108" x2={x2} y2="136" stroke={PANEL} strokeWidth="7" strokeLinecap="round" />
+    </>
+  );
+  return (
+    <>
+      {arm(60, 46)}
+      <g style={{ transform: holding ? "rotate(-107deg)" : "rotate(0deg)", transformOrigin: "160px 108px", transition: "transform 300ms ease" }}>
+        {arm(160, 174)}
+      </g>
+    </>
   );
 }
 
@@ -103,6 +127,7 @@ export default function RobotCupGame() {
   const [bellyFlash, setBellyFlash] = useState(false);
   const [hatIdx, setHatIdx] = useState(0);
   const [legIdx, setLegIdx] = useState(0);
+  const sweepTimeouts = useRef([]);
 
   const fullyStacked = pile.length === 3;
   const stepsCompleted = computeSteps({ pileLength: pile.length, firstGrabDone, fullyStacked });
@@ -111,27 +136,33 @@ export default function RobotCupGame() {
     if (sweeping) return;
     setSweeping(true);
     setBellyFlash(true);
-    setTimeout(() => setBellyFlash(false), BELLY_FLASH_MS);
-    setTimeout(() => {
-      setHeld(null);
-      setPile([]);
-      setFirstGrabDone(false);
-      setSweeping(false);
-      setHatIdx(Math.floor(Math.random() * HATS.length));
-      setLegIdx(Math.floor(Math.random() * LEG_STYLES.length));
-    }, SWEEP_RESET_DELAY_MS);
+    sweepTimeouts.current = [
+      setTimeout(() => setBellyFlash(false), BELLY_FLASH_MS),
+      setTimeout(() => {
+        setHeld(null);
+        setPile([]);
+        setFirstGrabDone(false);
+        setSweeping(false);
+        setHatIdx(Math.floor(Math.random() * HATS.length));
+        setLegIdx(Math.floor(Math.random() * LEG_STYLES.length));
+      }, SWEEP_RESET_DELAY_MS),
+    ];
   };
+
+  useEffect(() => () => sweepTimeouts.current.forEach(clearTimeout), []);
+
+  const onAutoSweep = useEffectEvent(() => sweepAndReset());
 
   useEffect(() => {
     if (fullyStacked && held === null && !sweeping) {
-      const t = setTimeout(() => sweepAndReset(), SWEEP_TRIGGER_DELAY_MS);
+      const t = setTimeout(() => onAutoSweep(), SWEEP_TRIGGER_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [fullyStacked, held, sweeping]);
 
   const cupPos = (key) => {
-    if (sweeping) return { left: 160, top: 130 };
-    if (held === key) return { left: 160, top: 28 };
+    if (sweeping) return BELLY_POS;
+    if (held === key) return HAND_POS;
     const pileIdx = pile.indexOf(key);
     if (pileIdx !== -1) {
       const baseX = CUPS.find((c) => c.key === pile[0]).x;
@@ -151,7 +182,6 @@ export default function RobotCupGame() {
       return;
     }
     if (pile.length === 0) {
-      if (pile.includes(key)) return;
       setPile([key, held]);
     } else if (pile[pile.length - 1] === key) {
       setPile((p) => [...p, held]);
@@ -161,17 +191,18 @@ export default function RobotCupGame() {
     setHeld(null);
   };
 
+  const onShortcut = useEffectEvent((e) => {
+    if (!e.altKey || e.repeat) return;
+    const cup = CUPS.find((c) => c.code === e.code);
+    if (cup) { e.preventDefault(); handleCupClick(cup.key); }
+    else if (e.code === "Digit0") { e.preventDefault(); sweepAndReset(); }
+  });
+
   useEffect(() => {
-    const handler = (e) => {
-      if (!e.altKey) return;
-      if (e.code === "Digit1") { e.preventDefault(); handleCupClick("orange"); }
-      else if (e.code === "Digit2") { e.preventDefault(); handleCupClick("black"); }
-      else if (e.code === "Digit3") { e.preventDefault(); handleCupClick("red"); }
-      else if (e.code === "Digit0") { e.preventDefault(); sweepAndReset(); }
-    };
+    const handler = (e) => onShortcut(e);
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [held, pile, sweeping]);
+  }, []);
 
   return (
     <div className="w-full max-w-xl flex flex-col items-center p-6 rounded-lg" style={{ background: BG }}>
@@ -184,18 +215,19 @@ export default function RobotCupGame() {
 
       <div className="w-full flex items-center justify-between mb-1 gap-2">
         <span className="text-[10px]" style={{ color: `${TEXT}55`, fontFamily: "system-ui" }}>
-          {stepsCompleted}/4 · tap cups, tap robot to collect
+          {stepsCompleted}/4 · tap cups to stack, tap belly to reset · Alt+7/8/9, Alt+0
         </span>
         <div className="flex gap-1.5">
-          <button onClick={() => setHatIdx((i) => (i + 1) % HATS.length)} className={`px-2 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Hat</button>
-          <button onClick={() => setLegIdx((i) => (i + 1) % LEG_STYLES.length)} className={`px-2 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Legs</button>
-          <button onClick={sweepAndReset} className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Reset</button>
+          <button onClick={() => setHatIdx((i) => (i + 1) % HATS.length)} className={`px-3 py-2 rounded-md text-xs font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Hat</button>
+          <button onClick={() => setLegIdx((i) => (i + 1) % LEG_STYLES.length)} className={`px-3 py-2 rounded-md text-xs font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Legs</button>
+          <button onClick={sweepAndReset} className={`px-3 py-2 rounded-md text-xs font-bold ${BTN_FX}`} style={{ background: PANEL, color: `${TEXT}99`, border: "1px solid #FFFFFF1A" }}>Reset</button>
         </div>
       </div>
 
       <div className="relative" style={{ width: 420, height: 270 }}>
         <svg width="220" height="200" viewBox="0 0 220 200" style={{ position: "absolute", left: 100, top: 20 }}>
           {HATS[hatIdx] && <text x="110" y="14" fontSize="26" textAnchor="middle">{HATS[hatIdx]}</text>}
+          <Arms holding={held !== null && !sweeping} />
           <rect x="60" y="90" width="100" height="80" rx="14" fill={PANEL} stroke="#FFFFFF22" strokeWidth="2" />
           <rect
             x="80" y="115" width="60" height="42" rx="10"
@@ -212,6 +244,7 @@ export default function RobotCupGame() {
         {CUPS.map((cup) => (
           <Cup
             key={cup.key}
+            name={cup.key}
             pos={cupPos(cup.key)}
             color={cup.color}
             border={cup.border}
