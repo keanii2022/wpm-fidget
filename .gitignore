@@ -32,3 +32,14 @@ src/config/robotConfig.js
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets / credentials (added in secrets audit)
+credentials.json
+client_secret*.json
+token.json
+*token*.json
+secrets.json
+*.pem
+*.key
+*.p12
+.netrc
