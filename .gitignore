@@ -43,3 +43,8 @@ secrets.json
 *.key
 *.p12
 .netrc
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/

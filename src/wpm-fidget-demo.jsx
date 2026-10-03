@@ -19,6 +19,7 @@ import {
   exportFilename,
   downloadText,
 } from "./runLog";
+import { isRainbow } from "./rainbow";
 
 const TIER_ICONS = { warmup: Coffee, cruise: Wind, fire: Flame, blaze: Zap };
 const CHECK_LABELS = ["Step 1", "Step 2", "Step 3", "Step 4"];
@@ -118,6 +119,7 @@ export default function WpmFidgetToy() {
 
   const tier = getTier(wpm);
   const Icon = tier.icon;
+  const rainbow = fidgetOn && isRainbow(wpm);
   const timerCritical = timerRunning && timeLeft <= 10;
   const checkpointCritical = timerRunning && checkpointTimeLeft <= 10;
 
@@ -291,6 +293,15 @@ export default function WpmFidgetToy() {
           100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
         }
         .poof-dot { position: absolute; width: 6px; height: 6px; border-radius: 9999px; animation: poofOut 450ms ease-out forwards; }
+        @property --hue { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+        @keyframes rainbowSpin { 0% { --hue: 0deg; } 100% { --hue: 360deg; } }
+        .rainbow-border {
+          animation: rainbowSpin 2.5s linear infinite;
+          background: conic-gradient(from var(--hue), #FF5D73, #FFD23F, #C4F42B, #3FE8D0, #B084F5, #FF5D73);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rainbow-border { animation: none !important; }
+        }
       `}</style>
 
       <div className="w-full max-w-xl flex items-center justify-between mb-2">
@@ -406,18 +417,23 @@ export default function WpmFidgetToy() {
       {fidgetOn && (
         <div className="w-full max-w-xl flex items-center gap-2 mb-1.5">
           <Icon size={14} color={tier.color} strokeWidth={2.5} />
-          <span className="text-xs font-bold" style={{ color: tier.color, fontFamily: "system-ui" }}>
+          <span data-testid="live-wpm" className="text-xs font-bold" style={{ color: tier.color, fontFamily: "system-ui" }}>
             {wpm} wpm · {tier.label}
           </span>
         </div>
       )}
 
       <div
-        className="pulse-border w-full max-w-xl rounded-md"
+        data-testid="notes-border"
+        data-pulsing={fidgetOn && pulse}
+        data-rainbow={rainbow}
+        className={`pulse-border w-full max-w-xl rounded-md ${rainbow ? "rainbow-border" : ""}`}
         style={{
           padding: fidgetOn && pulse ? 4 : 2,
-          background: fidgetOn ? tier.color : "#FFFFFF22",
-          boxShadow: fidgetOn && pulse ? `0 0 26px ${tier.color}CC, 0 0 8px ${tier.color}` : fidgetOn ? `0 0 6px ${tier.color}44` : "none",
+          background: rainbow ? undefined : fidgetOn ? tier.color : "#FFFFFF22",
+          boxShadow: rainbow
+            ? pulse ? "0 0 26px #FF5D73CC, 0 0 8px #FFD23F" : "0 0 24px #FF5D7355"
+            : fidgetOn && pulse ? `0 0 26px ${tier.color}CC, 0 0 8px ${tier.color}` : fidgetOn ? `0 0 6px ${tier.color}44` : "none",
         }}
       >
         <textarea

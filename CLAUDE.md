@@ -5,14 +5,16 @@
 - Tailwind CSS 4 via `@tailwindcss/vite` — used only for layout/spacing/typography utility classes, never for color
 - `lucide-react` for icons
 - `oxlint` for linting (`react/rules-of-hooks` enforced)
-- No TypeScript, no test runner/framework — plain `.jsx`, manual testing only
+- No TypeScript — plain `.jsx`
+- Playwright for end-to-end tests of the WPM pulse (`e2e/`), with Playwright's fake clock so timing is deterministic
 
-Commands: `npm run dev` / `build` / `lint` / `preview`
+Commands: `npm run dev` / `build` / `lint` / `preview` / `test:e2e`
 
 ## File structure
 - `src/main.jsx` — entry point
 - `src/App.jsx` — shell; renders both widgets side by side in a flex row on a dark page background
 - `src/wpm-fidget-demo.jsx` — the WPM Fidget Toy widget
+- `src/rainbow.js` — `RAINBOW_WPM` (75) and `isRainbow`; shared by the widget and the e2e tests, deliberately not in the gitignored config
 - `src/runLog.js` — saved-run persistence (`localStorage`) and CSV/JSON export helpers for the WPM widget; no React, so the shapes are portable
 - `src/RobotCupGame.jsx` — the Robot Cup Game widget
 - `src/index.css` — Tailwind import plus kiosk touch hardening (no double-tap zoom, no overscroll bounce, no text selection on buttons)
@@ -26,7 +28,7 @@ Commands: `npm run dev` / `build` / `lint` / `preview`
 - Stop ends the run (no resume); after that the operator can still edit notes, then Save or Discard
 - 4 checkpoints ("Step 1–4"), toggleable by click or Alt+1–4 **only while the run is live** (locked before Start and after the run ends, so timestamps are always real); checking one stamps an elapsed-time timestamp, unchecking triggers a "poof" particle animation
 - Live WPM computed from a rolling keystroke buffer (`computeLiveWpm` in `wpmConfig.js`, re-sampled every 200ms so it eases down when typing stops), mapped to 4 tiers (color + lucide icon: warming up → cruising → on fire → blazing; thresholds in `TIER_DEFS`)
-- Notes textarea with a border glow that pulses on each keystroke, colored by current tier — can be switched off via the "fidget effects" toggle (`fidgetOn`) for an analog/no-effects mode
+- Notes textarea with a border glow that pulses on each keystroke, colored by current tier — at `RAINBOW_WPM`+ (75) the border spins through a rainbow instead (`.rainbow-border`, a conic-gradient — the one colour that lives in CSS, since it animates; respects reduced motion). All of it can be switched off via the "fidget effects" toggle (`fidgetOn`) for an analog/no-effects mode
 - Save Run (enabled once a run has started) / Discard Run buttons; Save pushes `{ runNumber, wpm, checksCompleted, checkTimestamps, durationSec, endedBy, notes, savedAt }` into `savedRuns`. The run counter is derived (`savedRuns.length + 1`), not separate state. `endedBy` is one of `stop | time | checkpoint | save` (labels in `END_REASON_LABELS`)
 - Session panel: last-run WPM + running average (fidget mode only), collapsible run history, CSV/JSON export, two-tap Clear session
 - Session complete once `TOTAL_RUNS` are saved: Start/notes lock, export buttons go green, "Start new session" clears
@@ -51,4 +53,6 @@ Commands: `npm run dev` / `build` / `lint` / `preview`
 This repo's commit log is a build-in-progress story, not a conventional-commits log — read `git log --oneline` before writing a message to match the voice already there (e.g. "Auto-sweep completion/reset, bigger touch targets, hats and legs", "Lock checkpoint watchdog reset timer to first check, precent resuming a stopped run"). Keep writing commits that way: a short, plain-language summary of what was added/changed/fixed, in the same continuing-narrative tone, not a generic prefix like `feat:`/`fix:`.
 
 ## Testing
+`npm run test:e2e` runs the Playwright suite (it copies the `.example.js` configs into place first if the local ones are missing). The border exposes `data-pulsing` / `data-rainbow` and the live readout has `data-testid="live-wpm"` for the tests — keep those when restyling.
+
 There's a touchscreen display connected over HDMI set up specifically to test this on real hardware — that's the actual target, not just a mouse in a browser. After a change, ask the user to verify on that screen rather than trying to simulate touch/click interaction yourself.
