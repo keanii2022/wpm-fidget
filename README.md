@@ -2,66 +2,79 @@
 
 [![tests](https://github.com/keanii2022/wpm-fidget/actions/workflows/tests.yml/badge.svg)](https://github.com/keanii2022/wpm-fidget/actions/workflows/tests.yml)
 
-Two small React fidget toys, side by side: a typing/focus practice widget that
-tracks words-per-minute with live visual feedback, and a stacking mini-game
-with a robot that reacts to how you're doing. Built as an exercise in
-hand-rolled animation and state management — timers, keystroke buffers, and
-particle effects, all without a UI library.
+## What it does
 
-License: [All Rights Reserved](LICENSE) — portfolio/demo viewing only, see
-license file for terms.
+A typing-practice widget that shows your live words-per-minute, and the
+notes box's border pulses on every keystroke. Past 75 WPM the border
+turns into a spinning rainbow. A small robot cup-stacking game sits
+beside it as a fidget toy.
 
-## What's here
+License: [All Rights Reserved](LICENSE). It's here for portfolio viewing only.
 
-**WPM Fidget Toy** — a series of timed writing sessions with four toggleable
-checkpoints, a checkpoint watchdog timer, and a notes field whose border
-glows and pulses based on your live typing speed. Save or discard each run;
-each saved run keeps its notes, step timestamps, duration, and why it ended.
-Saved runs persist in the browser across refreshes, show up in a run history
-list, and export as CSV or JSON. The session wraps up after the configured
-number of runs, with a two-tap "start new session" to clear. Session length,
-checkpoint timing, and speed-tier thresholds are pulled from a local config
-file (see below).
+## How it works
 
-**Robot Cup Game** — stack three cups by clicking; a robot's face and mood
-(droopy to gleeful, with tears or floating hearts) react to your progress.
-Fully stacking all three triggers an auto-sweep and reset, with cosmetic hat
-and leg variants that re-roll each time.
+I build it with Claude Code. It writes the code and runs the tests,
+following the rules in `CLAUDE.md`. Those rules cover the color
+convention, the keyboard-shortcut split between the two widgets, and
+the test hooks to keep when restyling.
 
-### Keyboard shortcuts
+**Where a human approves:** the real target is a touchscreen connected
+over HDMI. `CLAUDE.md` tells Claude to stop after a change and ask me
+to check it on that screen, rather than trying to fake touch input
+itself. Passing tests don't count as done until I've looked.
+
+Under the hood: speed comes from a rolling buffer of recent keystrokes,
+re-checked every 200 ms so it eases down when you stop. Each keystroke
+fires a 160 ms pulse.
+
+## How I know it works
+
+Browser tests (Playwright) type into the real page and check what
+happens. They run on every push (badge above). The tests control the
+page's clock, so timing is exact and they don't flake. They passed
+100 out of 100 times on repeat. Real output:
+
+```
+✓  typing updates the WPM count
+✓  the border pulses on each keystroke, then settles
+✓  the rainbow turns on at 75+ WPM and off below it
+✓  the rainbow threshold is exactly 75: 74 is off, 75 is on
+4 passed
+```
+
+I checked that they catch real breakage by breaking the code on purpose:
+I removed the rainbow, stopped the pulse from resetting, froze the WPM,
+and changed `75+` to `over 75`. Each change made a test fail.
+
+## A bug I found, and what it changed
+
+The rainbow border disappeared without anyone noticing. It was lost in
+a restyle when the robot game was added, and nothing checked for it.
+I brought it back and pulled the 75 WPM threshold into one shared place
+(`src/rainbow.js`), so the widget and the tests can't disagree. Then I
+added the tests above, so if it disappears again, the build goes red.
+
+## How to run it
+
+```bash
+npm install
+npm run test:e2e     # sets up the config files, then runs the tests above
+npm run dev          # then open the printed local URL
+```
+
+Timing and speed-tier settings live in `src/config/*.js`, which isn't
+tracked in git. On a fresh copy, `npm run test:e2e` creates them from
+the `.example.js` versions, or you can copy them yourself.
 
 | Keys | Widget | Action |
 | --- | --- | --- |
-| Alt+1–4 | WPM Fidget Toy | Toggle checkpoint Step 1–4 (while a run is live) |
-| Alt+7 / 8 / 9 | Robot Cup Game | Tap the orange / black / red cup |
-| Alt+0 | Robot Cup Game | Sweep and reset |
+| Alt+1–4 | WPM widget | Toggle checkpoint Step 1–4 during a run |
+| Alt+7 / 8 / 9 | Robot game | Tap the orange / black / red cup |
+| Alt+0 | Robot game | Sweep and reset |
 
-## Tech stack
+## Status
 
-- React 19 + Vite
-- Tailwind CSS 4 (layout/spacing only — all color is inline `style`)
-- `lucide-react` for icons
-- `oxlint` for linting
-- No TypeScript, no test framework — plain `.jsx`, manually tested
-
-## Running locally
-
-```bash
-cp src/config/wpmConfig.example.js src/config/wpmConfig.js
-cp src/config/robotConfig.example.js src/config/robotConfig.js
-npm install
-npm run dev
-```
-
-Then open the printed local URL. `npm run build` produces a production
-build; `npm run lint` runs oxlint. The two config files above aren't tracked
-in git — copy the `.example.js` versions and tune the values as you like.
-
-## Known limitations
-
-- Saved runs persist in the browser's `localStorage`, so they're tied to that
-  browser profile on that machine. Export CSV/JSON to move them anywhere
-  else. A run that's still in progress isn't persisted; the page asks before
-  you leave with one open.
-- Primarily built and tested for a touchscreen kiosk setup; mouse/trackpad
-  use works but touch is the intended input.
+Finished. This widget later grew into a separate private project. I
+keep this one because the keystroke pulse started here. Saved runs live
+in that browser only; export to CSV/JSON to move them. The tests cover
+the WPM pulse and rainbow, not the robot game.
