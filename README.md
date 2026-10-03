@@ -1,5 +1,7 @@
 # wpm-fidget
 
+[![tests](https://github.com/keanii2022/wpm-fidget/actions/workflows/tests.yml/badge.svg)](https://github.com/keanii2022/wpm-fidget/actions/workflows/tests.yml)
+
 Two small React fidget toys, side by side: a typing/focus practice widget that
 tracks words-per-minute with live visual feedback, and a stacking mini-game
 with a robot that reacts to how you're doing. Built as an exercise in
