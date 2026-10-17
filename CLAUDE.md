@@ -1,5 +1,8 @@
 # wpm-fidget
 
+## Plan
+This repo is becoming a fidget playground. The build plan is in `PLAN.md`: one step per fresh chat, and only the step marked `current`. After each step, stop and ask the user to check it on the HDMI touchscreen (see Testing). A step isn't done, or committed, until they have.
+
 ## Stack
 - React 19 + Vite 8
 - Tailwind CSS 4 via `@tailwindcss/vite` — used only for layout/spacing/typography utility classes, never for color
